@@ -1,12 +1,6 @@
-// Testing.cpp
-// Copyright (c) 2026 anon
+#include <LIEF/ELF.hpp>
 
-#include "Testing.h"
-
-namespace MyProject {
-
-Testing::Testing() = default;
-Testing::~Testing() = default;
-
-}  // namespace MyProject
-
+int main(){
+    std::unique_ptr<LIEF::ELF::Binary> elf = LIEF::ELF::Parser::parse("/bin/ls");
+    return 0;
+}

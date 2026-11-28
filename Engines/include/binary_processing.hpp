@@ -6,12 +6,16 @@
 #include <string>
 #include <optional>
 #include <LIEF/Abstract.hpp>
+#include "LIEF/ART/File.hpp"
+#include "LIEF/DEX/File.hpp"
+#include "LIEF/VDEX/File.hpp"
 
-using ProcessResult = std::variant<
-    std::unique_ptr<LIEF::Binary>,
-    std::ifstream
->;
+#include "LIEF/PE/Binary.hpp"
+#include "LIEF/ELF/Binary.hpp"
+#include "LIEF/MachO/Binary.hpp"
+#include "LIEF/OAT/Binary.hpp"
 
-ProcessResult process_binary(std::string &file, bool specific = false);
-std::optional<std::string> analyse_filetype(std::string &file);
-std::optional<std::string> analyse_filetype(const LIEF::Binary &binary);
+using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
+
+std::optional<std::string> analyse_filetype(const std::string &file);
+ProcessResult process_binary(std::string &file,bool specific=false);

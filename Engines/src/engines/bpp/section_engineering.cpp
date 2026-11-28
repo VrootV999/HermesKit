@@ -35,7 +35,7 @@ void mask_sections(BinType &binary,std::string location,NullStr target,NullStr n
             // looks like iteration is best solution for multi binary checking
             auto ftype = analyse_filetype(binary);
             if (ftype.has_value()){
-                auto spectype_binary = std::dynamic_pointer_cast<LIEF::ftype::Binary>
+                auto spectype_binary = std::dynamic_pointer_cast<LIEF::Binary>
             }
             //todo: use .sections and then loop through them all and see if it has the specific section
             if (binary->has_section(target)){
@@ -135,4 +135,3 @@ void binary_bloater(std::string binary,std::string location,std::optional<int> s
     }
     target.close();
 };
-

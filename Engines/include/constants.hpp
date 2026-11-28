@@ -77,15 +77,9 @@ class BinaryErrors : public std::runtime_error {
 class UnknownBinary : public BinaryErrors {
     private:
         std::string bname_;
-        std::string btype_;
-
     public:
-        UnknownBinary(const std::string& message,const std::string& bname,const std::string& btype);
+        explicit UnknownBinary(const std::string &binary);
         const std::string& bname() const noexcept;
-        const std::string& btype() const noexcept;
-        const char* what() const noexcept override;
-        std::string details() const;
-
 };
 
 
@@ -94,7 +88,6 @@ class NoSuitableSection : public BinaryErrors {
     private:
         std::string bname_;
         std::string btype_;
-
     public:
         NoSuitableSection(const std::string& message,const std::string& bname,const std::string& btype);
         const std::string& bname() const noexcept;

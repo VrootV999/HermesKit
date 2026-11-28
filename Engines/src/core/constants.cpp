@@ -16,38 +16,6 @@ class BinaryErrors : public std::runtime_error {
 };
 
 
-class UnknownBinary : public BinaryErrors {
-    private:
-        std::string bname_;
-        std::string btype_;
-
-    public:
-        UnknownBinary(
-            const std::string& message,
-            const std::string& bname,
-            const std::string& btype
-        )
-            : BinaryErrors(message),
-              bname_(std::filesystem::path(bname).filename().string()),
-              btype_(btype) {}
-
-        const std::string& bname() const noexcept {
-            return bname_;
-        }
-
-        const std::string& btype() const noexcept {
-            return btype_;
-        }
-
-        const char* what() const noexcept override {
-            return BinaryErrors::what();
-        }
-
-        std::string details() const {
-            return std::string(what()) + " " + bname_ + ":" + btype_;
-        }
-};
-
 class NoSuitableSection : public BinaryErrors {
     private:
         std::string bname_;
@@ -86,6 +54,18 @@ class ParseError : public BinaryErrors {
               bname_(binary) {}
 
         const std::string& bname() const noexcept {
+            return bname_;
+        }
+};
+
+class UnknownBinary : public BinaryErrors { 
+    private: 
+        std::string bname_;
+    public:
+        explicit UnknownBinary(const std::string &binary)
+            : BinaryErrors("Binary Not supported " + binary),
+              bname_(binary){}
+        const std::string& bname() const noexcept{
             return bname_;
         }
 };
