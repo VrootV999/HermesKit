@@ -22,14 +22,10 @@ class NoSuitableSection : public BinaryErrors {
         std::string btype_;
 
     public:
-        NoSuitableSection(
-            const std::string& message,
-            const std::string& bname,
-            const std::string& btype
-        )
-            : BinaryErrors(message),
-              bname_(bname),
-              btype_(btype) {}
+        NoSuitableSection(const std::string& message,const std::string& bname,const std::string& btype): 
+            BinaryErrors(message),
+            bname_(bname),
+            btype_(btype) {}
 
         const std::string& bname() const noexcept {
             return bname_;
@@ -206,3 +202,4 @@ std::vector<uint8_t> generateRandomBytes(size_t length = 800){
     }
     return bytes;
 }
+
