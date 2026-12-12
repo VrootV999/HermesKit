@@ -8,6 +8,61 @@
 #include <array>
 #include <vector>
 #include <cstdint>
+#include <optional>
+#include <variant>
+
+#include "LIEF/PE/Section.hpp"
+#include "LIEF/ELF/Section.hpp"
+#include "LIEF/MachO/Section.hpp"
+#include "LIEF/COFF/Section.hpp"
+
+#include "LIEF/PE/Section.hpp"
+#include "LIEF/ELF/Section.hpp"
+#include "LIEF/MachO/Section.hpp"
+#include "LIEF/COFF/Section.hpp"
+
+#include "LIEF/ART/utils.hpp"
+#include "LIEF/ELF/utils.hpp"
+#include "LIEF/MachO/utils.hpp"
+#include "LIEF/OAT/utils.hpp"
+#include "LIEF/PE/utils.hpp"
+#include "LIEF/DEX/utils.hpp"
+#include "LIEF/VDEX/utils.hpp"
+#include "LIEF/Abstract.hpp"
+
+#include "LIEF/ART/File.hpp"
+#include "LIEF/DEX/File.hpp"
+#include "LIEF/VDEX/File.hpp"
+
+#include "LIEF/PE/Parser.hpp"
+#include "LIEF/ELF/Parser.hpp"
+#include "LIEF/MachO/Parser.hpp"
+#include "LIEF/DEX/Parser.hpp"
+#include "LIEF/VDEX/Parser.hpp"
+#include "LIEF/OAT/Parser.hpp"
+#include "LIEF/ART/Parser.hpp"
+
+#include "LIEF/PE/Binary.hpp"
+#include "LIEF/ELF/Binary.hpp"
+#include "LIEF/MachO/Binary.hpp"
+#include <LIEF/MachO/FatBinary.hpp>
+#include "LIEF/OAT/Binary.hpp"
+
+using NullStr = std::optional<std::string>;
+
+using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>;
+using SectionsParser =  Section (*)(const std::string&);
+
+static const std::pair<const char*, SectionsParser> section_parsers[4];
+
+using Detector = bool(*)(const std::string&);
+static const std::pair<const char*, Detector> checks[7];
+
+using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
+
+using Parser = ProcessResult (*)(const std::string&);
+
+static const std::pair<const char*, Parser> parsers[7];
 
 namespace Sections {
 
@@ -33,7 +88,6 @@ class BinaryErrors : public std::runtime_error {
         using std::runtime_error::runtime_error;
 };
 
-
 // Unknown binary format
 class UnknownBinary : public BinaryErrors {
     private:
@@ -43,6 +97,16 @@ class UnknownBinary : public BinaryErrors {
         const std::string& bname() const noexcept;
 };
 
+// Feature Unavailable
+class FeatureUnavailable : public BinaryErrors {
+    private:
+        std::string target_;
+        std::string feature_;
+    public:
+        explicit FeatureUnavailable(const std::string &target, const std::string &feature);
+        const std::string &target() const noexcept;
+        const std::string &feature() const noexcept;
+};
 
 // No suitable section
 class NoSuitableSection : public BinaryErrors {
@@ -53,9 +117,7 @@ class NoSuitableSection : public BinaryErrors {
         NoSuitableSection(const std::string& message,const std::string& bname,const std::string& btype);
         const std::string& bname() const noexcept;
         const std::string& btype() const noexcept;
-        std::string details() const;
 };
-
 
 // Binary parsing error
 class ParseError : public BinaryErrors {
@@ -76,15 +138,18 @@ class FileNotExist : public BinaryErrors {
         const std::string& bname() const noexcept;
 
 };
+
 // Section does not Exist
 class SectionNotFound: public BinaryErrors {
     private: 
+        std::string bname_;
         std::string section_;
     public:
-        explicit SectionNotFound(const std::string& section);
+        explicit SectionNotFound(const std::string& bname,const std::string& section);
         const std::string& section() const noexcept;
-
+        const std::string bname() const noexcept;
 };
+
 // Improper argument
 class ImproperArgument : public BinaryErrors {
     private:
@@ -97,7 +162,6 @@ class ImproperArgument : public BinaryErrors {
         const std::string& context() const noexcept ;
         const std::string& req() const noexcept;
         const std::string& val() const noexcept;
-        std::string details() const;
 };
 
 template <typename Container>

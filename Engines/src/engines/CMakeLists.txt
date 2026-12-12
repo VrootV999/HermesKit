@@ -1,0 +1,10 @@
+# add_subdirectory(bpp)
+# add_subdirectory(scp)
+# add_subdirectory(kbp)
+# add_subdirectory(kcp)
+
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "bpp/*.cpp")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "scp/*.cpp")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "kbp/*.cpp")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "kcp/*.cpp")
+target_sources(HermesKit PRIVATE ${ENGINE_SOURCES})

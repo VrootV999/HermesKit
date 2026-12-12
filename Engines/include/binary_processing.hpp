@@ -18,4 +18,4 @@
 using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
 
 std::optional<std::string> analyse_filetype(const std::string &file);
-ProcessResult process_binary(std::string &file,bool specific=false);
+ProcessResult process_binary(const std::string &file,bool specific=false);

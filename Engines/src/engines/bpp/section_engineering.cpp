@@ -1,6 +1,7 @@
 #include <LIEF/Abstract/Header.hpp>
 #include <LIEF/Abstract.hpp>
 
+#include <LIEF/COFF/Symbol.hpp>
 #include <LIEF/MachO/Binary.hpp>
 #include <LIEF/PE/Section.hpp>
 #include <LIEF/ELF/Section.hpp>
@@ -22,28 +23,41 @@
 #include <array>
 #include <variant>
 
-#include "constants.hpp"
-#include "binary_processing.hpp"
+#include "../../../include/constants.hpp"
+#include "../../../include/binary_processing.hpp"
 
-using NullStr = std::optional<std::string>;
-using BinType = std::unique_ptr<LIEF::Binary>; 
-
-void mask_sections(BinType &binary,std::string location,NullStr target,NullStr newname,bool evth=false){
+void mask_sections(const std::string& bin,std::string location,NullStr target,NullStr newname,bool evth=false){
+    ProcessResult binary = process_binary(bin);
     if(!evth){
         if(target.has_value()){
             std::cout << "Target " << static_cast<std::string>(*target) << "\n";
-            // looks like iteration is best solution for multi binary checking
-            auto ftype = analyse_filetype(binary);
-            if (ftype.has_value()){
-                auto spectype_binary = std::dynamic_pointer_cast<LIEF::Binary>
+            auto ftype = analyse_filetype(bin);
+            if (ftype && ftype.value() == "MachO" || ftype.value() == "ELF"){
+                bool section_exists = std::visit([&](const auto& item) -> bool {if constexpr(requires{item->has_section(target);}){return item && item->has_section(target);}else{return false;};},binary);
+                if (section_exists){
+                    // TODO: FIX This shit
+                    auto section = std::visit([&](const auto& item){if constexpr (requires{item->get_section(target);}) {return item->get_section(target);}else{throw FeatureUnavailable(ftype.value(),"get section");return NULL;}},binary);
+                    std::cout << "Section " << section << "\n";
+                    // std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << section.content.size() << "\n";
+                }else{
+                    std::cout << "Section Unavailable\n";
+                    throw SectionNotFound(bin,target.value());
+                }
+            }else{
+                //TODO: Properly address each edgecase and parse through sections
+                bool found = false;
+                for (const LIEF::PE::Section& sections : binary->sections){
+                    if (sections.name() == target){
+                        std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << sections.content.size() << "\n";
+                        found = true;
+                    }
+                }
+                if (!found){
+                    std::cout << "No Target Section " << static_cast<std::string>(*target) << "detected \n";
+                    throw SectionNotFound(bin,target.value());
+                }
+                //TODO: Get the section first since its not created properly here
             }
-            //todo: use .sections and then loop through them all and see if it has the specific section
-            if (binary->has_section(target)){
-                std::cout << "No Target Section " << static_cast<std::string>(*target) << "detected \n";
-                throw SectionNotFound(target.value());
-            };
-            //todo: use .sections and then loop through them all and get the specific section and get the every data of the section from it
-            auto section = binary->get_section(target);
             if (section == nullptr){
                 std::cout << "Invalid Section " << static_cast<std::string>(*target) <<  "\n";
             }else {
@@ -58,6 +72,7 @@ void mask_sections(BinType &binary,std::string location,NullStr target,NullStr n
             };
         }else{
             std::cout << "Masking Section Name\n";
+            //TODO: Properly address each edgecase and parse through sections
             for (auto section: binary->sections){
                 for (auto iter : BinarySections::SECTIONS){
                     if (iter.contains(section.name)){
@@ -78,14 +93,19 @@ void mask_sections(BinType &binary,std::string location,NullStr target,NullStr n
     std::cout << "Saved as " << location << "\n";
 };
 
-void custom_section(LIEF::Binary &binary,std::string &location,NullStr &name,std::optional<std::vector<uint8_t>> &data){
+void custom_section(const std::string &binary,std::string &location,NullStr &name,std::optional<std::vector<uint8_t>> &data){
+    ProcessResult binary = process_binary(binary);
     std::string section_name = name.has_value() ? name.value() : get_random(BinarySections::SAFE_SECTIONS);
     std::optional<std::string> ftype = analyse_filetype(binary);
+    auto it = std::find_if(std::begin(section_parsers),std::end(section_parsers),[&btype](const auto& entry) {return entry.first == *btype;});
+    if (it == std::end(section_parsers)){
+        throw UnknownBinary();
+    }
+
     if (ftype.has_value()){
         if(ftype.value() == "PE"){
             auto custom = LIEF::PE::Section(name.value());
             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            //todo: call the convertion to get the converted binary type and then call add_section
             binary.add_section(custom);
         }else if(ftype.value() == "ELF"){
             auto custom = LIEF::ELF::Section(name.value());
