@@ -1,3 +1,11 @@
+/*
+ * Author:      VrootV999
+ * GitHub:      https://github.com/VrootV999
+ * Repository:  https://github.com/VrootV999/HermesKit.git
+ * Copyright:   (C) 2026 VrootV999
+ * License:     Apache-2.0
+ */
+
 #include <stdexcept>
 #include <string>
 #include <filesystem>
@@ -45,10 +53,10 @@
 #include "LIEF/OAT/Binary.hpp"
 
 
-
+/* All the types used for the entire project  */
 using NullStr = std::optional<std::string>;
 
-using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>;
+using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>>;
 using SectionsParser =  Section (*)(const std::string&);
 
 static const std::pair<const char*, SectionsParser> section_parsers[4] = {
@@ -83,7 +91,79 @@ static const std::pair<const char*, Parser> parsers[7] = {
     {"DEX",   [](const std::string& f) -> ProcessResult { return LIEF::DEX::Parser::parse(f); }}
 };
 
+//overall section to take care of type management to make it realistic for usage
+//my idea is to create an abstraction called binarysections which take all the othersections and then when we use it in future we can maek sure ew provide proper name to make it realistic for the specific type of the binary
+//TODO: Fix this nonsence
+//the headers doesn't match with the cpp implementation. Fix it
+namespace BinarySections{
+    inline const std::unordered_map<std::string,std::unordered_map<std::string, std::string>> SAFE_SECTIONS = {
+        {"PE", BinarySections::PE_SECTIONS},
+        {"GO", BinarySections::GO_SECTIONS},
+        {"MachO", BinarySections::MACHO_SECTIONS},
+    };
+};
 
+namespace BinarySections {
+    // Known packer-related section names
+    inline const std::array<std::unordered_set<std::string>, 3> SECTIONS = {{
+        {"UPX0", "UPX1", "UPX2"},
+        {"MPRESS1", "MPRESS2"},
+        {"ASPack", ".themida", "Themida"}
+    }};
+
+    // Known PE section names
+    // idk wheather we need the permission type cuz the previous python port I made didn't use it fsr. I made it and then idk why i didn't implement. maybe cuz I migrated before implementing that.
+    inline const std::unordered_map<std::string, std::string> PE_SECTIONS = {
+        {".text",   "CNT_CODE,MEM_EXECUTE,MEM_READ"},
+        {".data",   "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
+        {".rdata",  "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".bss",    "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"},
+        {".rsrc",   "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".reloc",  "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".idata",  "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".edata",  "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".tls",    "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
+        {".pdata",  "CNT_INITIALIZED_DATA,MEM_READ"}
+    };
+
+    // Known Go section names
+    inline const std::unordered_map<std::string, std::string> GO_SECTIONS = {
+        {".typelink",     "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".itablink",    "CNT_INITIALIZED_DATA,MEM_READ"},
+        {".go.buildinfo", "CNT_INITIALIZED_DATA,MEM_READ"},
+        {"CODE",         "CNT_CODE,MEM_EXECUTE,MEM_READ"},
+        {"DATA",         "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
+        {"BSS",          "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"}
+    };
+
+    // Mach-O segments
+    inline const std::unordered_set<std::string> MACHO_SEGMENTS = {
+        "__TEXT", "__DATA", "__DATA_CONST", "__LINKEDIT",
+        "__OBJC", "__AUTH", "__AUTH_CONST", "__PAGEZERO",
+        "__DWARF", "__LLVM", "__RESTRICT", "__INFO_FILTER",
+        "__CTF", "__UNICODE"
+    };
+
+    // Mach-O sections
+    // if permissions are gonna be implemented properly i might need to add it to macho sections aswell
+    inline const std::unordered_set<std::string> MACHO_SECTIONS = {
+        "__text", "__stubs", "__stub_helper", "__cstring",
+        "__const", "__data", "__bss", "__common",
+        "__literal4", "__literal8", "__literal16",
+        "__objc_classlist", "__objc_catlist",
+        "__objc_methname", "__objc_methtype",
+        "__objc_selrefs", "__objc_classrefs",
+        "__objc_const", "__objc_data", "__cfstring",
+        "__mod_init_func", "__mod_term_func",
+        "__unwind_info", "__eh_frame", "__got",
+        "__la_symbol_ptr", "__nl_symbol_ptr",
+        "__compact_unwind"
+    };
+
+}
+
+
+// Parent Error class for Binaries
 class BinaryErrors : public std::runtime_error {
     public:
         using std::runtime_error::runtime_error;
@@ -216,76 +296,6 @@ class ImproperArgument : public BinaryErrors {
             return val_;
         }
 };
-//overall section to take care of type management to make it realistic for usage
-//my idea is to create an abstraction called binarysections which take all the othersections and then when we use it in future we can maek sure ew provide proper name to make it realistic for the specific type of the binary
-//TODO: Fix this nonsence
-//the headers doesn't match with the cpp implementation. Fix it
-namespace BinarySections{
-    inline const std::unordered_map<std::string,std::unordered_map<std::string, std::string>> SAFE_SECTIONS = {
-        {"PE", BinarySections::PE_SECTIONS},
-        {"GO", BinarySections::GO_SECTIONS},
-        {"MachO", BinarySections::MACHO_SECTIONS},
-    };
-};
-
-namespace BinarySections {
-    // Known packer-related section names
-    inline const std::array<std::unordered_set<std::string>, 3> SECTIONS = {{
-        {"UPX0", "UPX1", "UPX2"},
-        {"MPRESS1", "MPRESS2"},
-        {"ASPack", ".themida", "Themida"}
-    }};
-
-    // Known PE section names
-    // idk wheather we need the permission type cuz the previous python port I made didn't use it fsr. I made it and then idk why i didn't implement. maybe cuz I migrated before implementing that.
-    inline const std::unordered_map<std::string, std::string> PE_SECTIONS = {
-        {".text",   "CNT_CODE,MEM_EXECUTE,MEM_READ"},
-        {".data",   "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".rdata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".bss",    "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".rsrc",   "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".reloc",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".idata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".edata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".tls",    "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".pdata",  "CNT_INITIALIZED_DATA,MEM_READ"}
-    };
-
-    // Known Go section names
-    inline const std::unordered_map<std::string, std::string> GO_SECTIONS = {
-        {".typelink",     "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".itablink",    "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".go.buildinfo", "CNT_INITIALIZED_DATA,MEM_READ"},
-        {"CODE",         "CNT_CODE,MEM_EXECUTE,MEM_READ"},
-        {"DATA",         "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {"BSS",          "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"}
-    };
-
-    // Mach-O segments
-    inline const std::unordered_set<std::string> MACHO_SEGMENTS = {
-        "__TEXT", "__DATA", "__DATA_CONST", "__LINKEDIT",
-        "__OBJC", "__AUTH", "__AUTH_CONST", "__PAGEZERO",
-        "__DWARF", "__LLVM", "__RESTRICT", "__INFO_FILTER",
-        "__CTF", "__UNICODE"
-    };
-
-    // Mach-O sections
-    // if permissions are gonna be implemented properly i might need to add it to macho sections aswell
-    inline const std::unordered_set<std::string> MACHO_SECTIONS = {
-        "__text", "__stubs", "__stub_helper", "__cstring",
-        "__const", "__data", "__bss", "__common",
-        "__literal4", "__literal8", "__literal16",
-        "__objc_classlist", "__objc_catlist",
-        "__objc_methname", "__objc_methtype",
-        "__objc_selrefs", "__objc_classrefs",
-        "__objc_const", "__objc_data", "__cfstring",
-        "__mod_init_func", "__mod_term_func",
-        "__unwind_info", "__eh_frame", "__got",
-        "__la_symbol_ptr", "__nl_symbol_ptr",
-        "__compact_unwind"
-    };
-
-}
 
 template <typename Container>
 auto get_random(const Container& container){

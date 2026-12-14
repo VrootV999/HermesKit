@@ -1,3 +1,11 @@
+/*
+ * Author:      VrootV999
+ * GitHub:      https://github.com/VrootV999
+ * Repository:  https://github.com/VrootV999/HermesKit.git
+ * Copyright:   (C) 2026 VrootV999
+ * License:     Apache-2.0
+ */
+
 #include <LIEF/Abstract/Header.hpp>
 #include <LIEF/Abstract.hpp>
 
@@ -36,7 +44,7 @@ void mask_sections(const std::string& bin,std::string location,NullStr target,Nu
                 bool section_exists = std::visit([&](const auto& item) -> bool {if constexpr(requires{item->has_section(target);}){return item && item->has_section(target);}else{return false;};},binary);
                 if (section_exists){
                     // TODO: FIX This shit
-                    auto section = std::visit([&](const auto& item){if constexpr (requires{item->get_section(target);}) {return item->get_section(target);}else{throw FeatureUnavailable(ftype.value(),"get section");return NULL;}},binary);
+                    Section section = std::visit([&](const auto& item){if constexpr (requires{item->get_section(target);}) {return item->get_section(target);}else{throw FeatureUnavailable(ftype.value(),"get section");return NULL;}},binary);
                     std::cout << "Section " << section << "\n";
                     // std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << section.content.size() << "\n";
                 }else{
@@ -110,12 +118,10 @@ void custom_section(const std::string &binary,std::string &location,NullStr &nam
         }else if(ftype.value() == "ELF"){
             auto custom = LIEF::ELF::Section(name.value());
             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            //todo: call the convertion to get the converted binary type and then call add_section
             binary.add(custom);
         }else if(ftype.value() == "MachO"){
             auto custom = LIEF::MachO::Section(name.value());
             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            //todo: call the convertion to get the converted binary type and then call add_section
             binary.add_section(custom);
         }
     }
