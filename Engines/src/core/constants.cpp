@@ -53,11 +53,17 @@
 #include "LIEF/OAT/Binary.hpp"
 
 
-/* All the types used for the entire project  */
+/* DataTypes  */
 using NullStr = std::optional<std::string>;
 
 using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>>;
 using SectionsParser =  Section (*)(const std::string&);
+
+using Detector = bool(*)(const std::string&);
+
+using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
+
+using Parser = ProcessResult (*)(const std::string&);
 
 static const std::pair<const char*, SectionsParser> section_parsers[4] = {
     {"ELF",   [](const std::string& f) -> Section { return LIEF::ELF::Section(f); }},
@@ -66,7 +72,6 @@ static const std::pair<const char*, SectionsParser> section_parsers[4] = {
     {"COFF",  [](const std::string& f) -> Section { return LIEF::COFF::Section(f); }}
 };
 
-using Detector = bool(*)(const std::string&);
 static const std::pair<const char*, Detector> checks[7] = {
     {"OAT", LIEF::OAT::is_oat},
     {"ART", LIEF::ART::is_art},
@@ -76,10 +81,6 @@ static const std::pair<const char*, Detector> checks[7] = {
     {"PE", LIEF::PE::is_pe},
     {"DEX", LIEF::DEX::is_dex}
 };
-
-using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
-
-using Parser = ProcessResult (*)(const std::string&);
 
 static const std::pair<const char*, Parser> parsers[7] = {
     {"ELF",   [](const std::string& f) -> ProcessResult { return LIEF::ELF::Parser::parse(f); }},
@@ -95,16 +96,10 @@ static const std::pair<const char*, Parser> parsers[7] = {
 //my idea is to create an abstraction called binarysections which take all the othersections and then when we use it in future we can maek sure ew provide proper name to make it realistic for the specific type of the binary
 //TODO: Fix this nonsence
 //the headers doesn't match with the cpp implementation. Fix it
-namespace BinarySections{
-    inline const std::unordered_map<std::string,std::unordered_map<std::string, std::string>> SAFE_SECTIONS = {
-        {"PE", BinarySections::PE_SECTIONS},
-        {"GO", BinarySections::GO_SECTIONS},
-        {"MachO", BinarySections::MACHO_SECTIONS},
-    };
-};
 
 namespace BinarySections {
     // Known packer-related section names
+   
     inline const std::array<std::unordered_set<std::string>, 3> SECTIONS = {{
         {"UPX0", "UPX1", "UPX2"},
         {"MPRESS1", "MPRESS2"},
@@ -159,11 +154,23 @@ namespace BinarySections {
         "__la_symbol_ptr", "__nl_symbol_ptr",
         "__compact_unwind"
     };
+    inline const std::unordered_set<std::string> ELF_SECTIONS = { 
+        "",""
+    };
 
+    inline const std::unordered_map<std::string,std::unordered_map<std::string, std::string>> SAFE_SECTIONS = {
+            {"PE", BinarySections::PE_SECTIONS},
+            {"GO", BinarySections::GO_SECTIONS},
+            {"MachO", BinarySections::MACHO_SECTIONS},
+            {"ELF",BinarySections::ELF_SECTIONS},
+    };
+    inline std::string random_section(std::optional<std::string> type){
+        return "something";
+    };
 }
 
-
-// Parent Error class for Binaries
+/*Errors */
+// BinaryErrors
 class BinaryErrors : public std::runtime_error {
     public:
         using std::runtime_error::runtime_error;
@@ -297,6 +304,8 @@ class ImproperArgument : public BinaryErrors {
         }
 };
 
+
+/* Functions*/
 template <typename Container>
 auto get_random(const Container& container){
     static std::mt19937 rng(std::random_device{}());
