@@ -6,18 +6,14 @@
  * License:     Apache-2.0
  */
 
-#include "binary_processing.hpp"
 #include <iostream>
+#include <unordered_map>
 #include <string>
 
 int main(){
-    std::string f = "Test";
-
-    auto filetype = analyse_filetype(f);
-    if (filetype.has_value()){
-        std::cout << *filetype << std::endl;
-    } else {
-        std::cout << "unknown filetype" << std::endl;
+    std::unordered_map<std::string,std::string> test = {{"test","test"},{"test","test"}};
+    for (const auto& [key, value] : test) {
+        std::cout << key << " : " << value << "\n";
     }
     return 0;
 }

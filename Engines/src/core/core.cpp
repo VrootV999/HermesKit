@@ -57,6 +57,7 @@
 using NullStr = std::optional<std::string>;
 
 using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>>;
+
 using SectionsParser =  Section (*)(const std::string&);
 
 using Detector = bool(*)(const std::string&);
@@ -97,38 +98,23 @@ static const std::pair<const char*, Parser> parsers[7] = {
 //TODO: Fix this nonsence
 //the headers doesn't match with the cpp implementation. Fix it
 
-namespace BinarySections {
+namespace Binary {
     // Known packer-related section names
-   
-    inline const std::array<std::unordered_set<std::string>, 3> SECTIONS = {{
-        {"UPX0", "UPX1", "UPX2"},
-        {"MPRESS1", "MPRESS2"},
-        {"ASPack", ".themida", "Themida"}
-    }};
+    inline const std::unordered_set<std::string> PACKER_SECTIONS = {
+        "UPX",
+        "MPRESS",
+        "themida"
+    };
 
     // Known PE section names
     // idk wheather we need the permission type cuz the previous python port I made didn't use it fsr. I made it and then idk why i didn't implement. maybe cuz I migrated before implementing that.
-    inline const std::unordered_map<std::string, std::string> PE_SECTIONS = {
-        {".text",   "CNT_CODE,MEM_EXECUTE,MEM_READ"},
-        {".data",   "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".rdata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".bss",    "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".rsrc",   "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".reloc",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".idata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".edata",  "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".tls",    "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {".pdata",  "CNT_INITIALIZED_DATA,MEM_READ"}
+    inline const std::unordered_set<std::string> PE_SECTIONS = {
+        ".text", ".data", ".rdata", ".bss", ".rsrc",".reloc", ".idata", ".edata", ".tls",".pdata", 
     };
 
     // Known Go section names
-    inline const std::unordered_map<std::string, std::string> GO_SECTIONS = {
-        {".typelink",     "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".itablink",    "CNT_INITIALIZED_DATA,MEM_READ"},
-        {".go.buildinfo", "CNT_INITIALIZED_DATA,MEM_READ"},
-        {"CODE",         "CNT_CODE,MEM_EXECUTE,MEM_READ"},
-        {"DATA",         "CNT_INITIALIZED_DATA,MEM_READ,MEM_WRITE"},
-        {"BSS",          "CNT_UNINITIALIZED_DATA,MEM_READ,MEM_WRITE"}
+    inline const std::unordered_set<std::string> GO_SECTIONS = {
+        ".typelink", ".itablink", ".go.buildinfo", "CODE", "DATA", "BSS",          
     };
 
     // Mach-O segments
@@ -154,22 +140,26 @@ namespace BinarySections {
         "__la_symbol_ptr", "__nl_symbol_ptr",
         "__compact_unwind"
     };
-    inline const std::unordered_set<std::string> ELF_SECTIONS = { 
-        "",""
+    inline const std::unordered_set<std::string> ELF_SECTIONS = {
+        ".text",".data",".bss",".rodata",".tdata",".tbss",".init",".fini",
+        ".symtab",".strtab",".dynsym",".dynstr",".hash",".gnu.hash",".dynamic",".got",".got.plt",".plt",
+        ".rel.text",".rela.text",".rel.dyn",".rela.dyn",".rel.plt",".rela.plt",
+        ".debug_info",".debug_abbrev",".debug_line",".debug_str",".debug_loc",".debug_frame",".eh_frame",
+        ".interp",".note",".comment",".gnu.version",".gnu.version_r",".gnu.version_d",".ctors",".dtors",".init_array",".fini_array"
     };
 
-    inline const std::unordered_map<std::string,std::unordered_map<std::string, std::string>> SAFE_SECTIONS = {
-            {"PE", BinarySections::PE_SECTIONS},
-            {"GO", BinarySections::GO_SECTIONS},
-            {"MachO", BinarySections::MACHO_SECTIONS},
-            {"ELF",BinarySections::ELF_SECTIONS},
+    inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS = {
+            {"PE", Binary::PE_SECTIONS},
+            {"GO", Binary::GO_SECTIONS},
+            {"MachO", Binary::MACHO_SECTIONS},
+            {"ELF",Binary::ELF_SECTIONS},
     };
     inline std::string random_section(std::optional<std::string> type){
         return "something";
     };
 }
 
-/*Errors */
+/* Errors */
 // BinaryErrors
 class BinaryErrors : public std::runtime_error {
     public:
@@ -323,4 +313,3 @@ std::vector<uint8_t> generateRandomBytes(size_t length = 800){
     }
     return bytes;
 }
-

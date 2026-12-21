@@ -1,5 +1,11 @@
+/*
+ * Author:      VrootV999
+ * GitHub:      https://github.com/VrootV999
+ * Repository:  https://github.com/VrootV999/HermesKit.git
+ * Copyright:   (C) 2026 VrootV999
+ * License:     Apache-2.0
+ */
 #pragma once
-
 #include <string>
 #include <string_view>
 #include <stdexcept>
@@ -48,9 +54,11 @@
 #include <LIEF/MachO/FatBinary.hpp>
 #include "LIEF/OAT/Binary.hpp"
 
+/* DataTypes  */
 using NullStr = std::optional<std::string>;
 
 using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>;
+
 using SectionsParser =  Section (*)(const std::string&);
 
 static const std::pair<const char*, SectionsParser> section_parsers[4];

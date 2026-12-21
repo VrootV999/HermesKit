@@ -14,7 +14,7 @@
 #include <variant>
 #include <sys/stat.h>
 #include <filesystem>
-#include "../../include/constants.hpp"
+#include "../../include/core.hpp"
 
 
 std::optional<std::string> analyse_filetype(const std::string &file) {
