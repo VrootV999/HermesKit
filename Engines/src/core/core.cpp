@@ -6,6 +6,7 @@
  * License:     Apache-2.0
  */
 
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <filesystem>
@@ -16,6 +17,7 @@
 #include <array>
 #include <iostream>
 #include <vector>
+#include <cctype>
 #include <cstdint>
 #include <optional>
 #include <variant>
@@ -98,23 +100,39 @@ static const std::pair<const char*, Parser> parsers[7] = {
 //TODO: Fix this nonsence
 //the headers doesn't match with the cpp implementation. Fix it
 
+/* Functions*/
+template <typename Container>
+auto get_random(const Container& container){
+    static std::mt19937 rng(std::random_device{}());
+    auto it = container.begin();
+    std::advance(it,std::uniform_int_distribution<size_t>(0, std::distance(container.begin(), container.end()) - 1)(rng));
+    return *it;
+}
+
+std::vector<uint8_t> generateRandomBytes(size_t length = 800){
+    std::vector<uint8_t> bytes(length);
+    std::random_device rd;
+    for (auto& byte : bytes){
+        byte = static_cast<uint8_t>(rd() & 0xFF);
+    }
+    return bytes;
+}
+
 namespace Binary {
     // Known packer-related section names
     inline const std::unordered_set<std::string> PACKER_SECTIONS = {
-        "UPX",
-        "MPRESS",
-        "themida"
+        "UPX0", "UPX1", "UPX2",
+        "MPRESS1", "MPRESS2",
+        "ASPack", ".themida", "Themida"
     };
 
-    // Known PE section names
-    // idk wheather we need the permission type cuz the previous python port I made didn't use it fsr. I made it and then idk why i didn't implement. maybe cuz I migrated before implementing that.
     inline const std::unordered_set<std::string> PE_SECTIONS = {
-        ".text", ".data", ".rdata", ".bss", ".rsrc",".reloc", ".idata", ".edata", ".tls",".pdata", 
+        ".text", ".data", ".rdata", ".bss", ".rsrc",".reloc", ".idata", ".edata", ".tls",".pdata"
     };
 
     // Known Go section names
     inline const std::unordered_set<std::string> GO_SECTIONS = {
-        ".typelink", ".itablink", ".go.buildinfo", "CODE", "DATA", "BSS",          
+        ".typelink", ".itablink", ".go.buildinfo", "CODE", "DATA", "BSS"
     };
 
     // Mach-O segments
@@ -126,7 +144,6 @@ namespace Binary {
     };
 
     // Mach-O sections
-    // if permissions are gonna be implemented properly i might need to add it to macho sections aswell
     inline const std::unordered_set<std::string> MACHO_SECTIONS = {
         "__text", "__stubs", "__stub_helper", "__cstring",
         "__const", "__data", "__bss", "__common",
@@ -151,13 +168,29 @@ namespace Binary {
     inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS = {
             {"PE", Binary::PE_SECTIONS},
             {"GO", Binary::GO_SECTIONS},
-            {"MachO", Binary::MACHO_SECTIONS},
-            {"ELF",Binary::ELF_SECTIONS},
+            {"MACHO", Binary::MACHO_SECTIONS},
+            {"ELF",Binary::ELF_SECTIONS}
     };
+
     inline std::string random_section(std::optional<std::string> type){
-        return "something";
+        static std::mt19937 rng(std::random_device{}());
+        if(type.has_value()){
+            std::transform(type->begin(),type->end(),type->begin(),[](unsigned char c){return std::toupper(c);});
+            std::array<std::string,3> allowed = {"random","any","anything"};
+            if (Binary::SAFE_SECTIONS.find(type.value()) != Binary::SAFE_SECTIONS.end()){
+                auto it = Binary::SAFE_SECTIONS.at(type.value());
+                return get_random(it);
+            }else if(std::find()){
+                ;
+            }else{
+                throw std::out_of_range("Key does not Exist");
+            }
+        }else{
+            
+        }
     };
 }
+
 
 /* Errors */
 // BinaryErrors
@@ -260,7 +293,6 @@ class SectionNotFound : public BinaryErrors {
         const std::string bname() const noexcept{
             return bname_;
         }
-
 };
 
 // Improper argument
@@ -295,21 +327,4 @@ class ImproperArgument : public BinaryErrors {
 };
 
 
-/* Functions*/
-template <typename Container>
-auto get_random(const Container& container){
-    static std::mt19937 rng(std::random_device{}());
-    auto it = container.begin();
-    std::advance(it,std::uniform_int_distribution<size_t>(0, std::distance(container.begin(), container.end()) - 1)(rng));
-    return *it;
-}
 
-
-std::vector<uint8_t> generateRandomBytes(size_t length = 800){
-    std::vector<uint8_t> bytes(length);
-    std::random_device rd;
-    for (auto& byte : bytes){
-        byte = static_cast<uint8_t>(rd() & 0xFF);
-    }
-    return bytes;
-}

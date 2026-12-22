@@ -31,7 +31,7 @@
 #include <array>
 #include <variant>
 
-#include "../../../include/constants.hpp"
+#include "../../../include/core.hpp"
 #include "../../../include/binary_processing.hpp"
 
 void mask_sections(const std::string& bin,std::string location,NullStr target,NullStr newname,bool evth=false){
