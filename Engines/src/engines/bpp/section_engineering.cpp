@@ -19,120 +19,119 @@
 #include <memory>
 #include <optional>
 #include <fstream>
-#include <random>
 #include <string>
 #include <algorithm>
 #include <cstdlib>
 #include <cstdint>
 #include <vector>
 #include <iostream>
-#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <array>
 #include <variant>
 
 #include "../../../include/core.hpp"
 #include "../../../include/binary_processing.hpp"
-
-void mask_sections(const std::string& bin,std::string location,NullStr target,NullStr newname,bool evth=false){
-    ProcessResult binary = process_binary(bin);
-    if(!evth){
-        if(target.has_value()){
-            std::cout << "Target " << static_cast<std::string>(*target) << "\n";
-            auto ftype = analyse_filetype(bin);
-            if (ftype && ftype.value() == "MachO" || ftype.value() == "ELF"){
-                bool section_exists = std::visit([&](const auto& item) -> bool {if constexpr(requires{item->has_section(target);}){return item && item->has_section(target);}else{return false;};},binary);
-                if (section_exists){
-                    // TODO: FIX This shit
-                    Section section = std::visit([&](const auto& item){if constexpr (requires{item->get_section(target);}) {return item->get_section(target);}else{throw FeatureUnavailable(ftype.value(),"get section");return NULL;}},binary);
-                    std::cout << "Section " << section << "\n";
-                    // std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << section.content.size() << "\n";
-                }else{
-                    std::cout << "Section Unavailable\n";
-                    throw SectionNotFound(bin,target.value());
-                }
-            }else{
-                //TODO: Properly address each edgecase and parse through sections
-                bool found = false;
-                for (const LIEF::PE::Section& sections : binary->sections){
-                    if (sections.name() == target){
-                        std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << sections.content.size() << "\n";
-                        found = true;
-                    }
-                }
-                if (!found){
-                    std::cout << "No Target Section " << static_cast<std::string>(*target) << "detected \n";
-                    throw SectionNotFound(bin,target.value());
-                }
-                //TODO: Get the section first since its not created properly here
-            }
-            if (section == nullptr){
-                std::cout << "Invalid Section " << static_cast<std::string>(*target) <<  "\n";
-            }else {
-                if (newname.has_value()){
-                    std::cout << "Masking " << static_cast<std::string>(*target) << "to " << static_cast<std::string>(*newname);
-                    section.name = static_cast<std::string>(*newname);
-                }else{
-                    auto name = get_random(BinarySections::SAFE_SECTIONS);
-                    std::cout << "Masking " << static_cast<std::string>(*target) << "to " << name;
-                    section.name = static_cast<std::string>(*name);
-                }
-            };
-        }else{
-            std::cout << "Masking Section Name\n";
-            //TODO: Properly address each edgecase and parse through sections
-            for (auto section: binary->sections){
-                for (auto iter : BinarySections::SECTIONS){
-                    if (iter.contains(section.name)){
-                        std::cout << "Maskable Section Detected: " << section.name << "@ " << section.virtual_address;
-                        auto random_name = get_random(BinarySections::SAFE_SECTIONS);
-                        section.name = random_name;
-                        std::cout << "Masked Section name with " << random_name;
-                    };
-                }
-            }
-        };
-    }else{
-        for(const auto section: binary.sections){
-            section.name = get_random(BinarySections::SAFE_SECTIONS);
-        }
-    };
-    binary->write(location);
-    std::cout << "Saved as " << location << "\n";
-};
-
-void custom_section(const std::string &binary,std::string &location,NullStr &name,std::optional<std::vector<uint8_t>> &data){
-    ProcessResult binary = process_binary(binary);
-    std::string section_name = name.has_value() ? name.value() : get_random(BinarySections::SAFE_SECTIONS);
-    std::optional<std::string> ftype = analyse_filetype(binary);
-    auto it = std::find_if(std::begin(section_parsers),std::end(section_parsers),[&btype](const auto& entry) {return entry.first == *btype;});
-    if (it == std::end(section_parsers)){
-        throw UnknownBinary();
-    }
-
-    if (ftype.has_value()){
-        if(ftype.value() == "PE"){
-            auto custom = LIEF::PE::Section(name.value());
-            custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            binary.add_section(custom);
-        }else if(ftype.value() == "ELF"){
-            auto custom = LIEF::ELF::Section(name.value());
-            custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            binary.add(custom);
-        }else if(ftype.value() == "MachO"){
-            auto custom = LIEF::MachO::Section(name.value());
-            custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
-            binary.add_section(custom);
-        }
-    }
-    binary->write(location);
-};
+// TODO: to be rewritten and fixed and finished
+// void mask_sections(const std::string& bin,std::string location,NullStr target,NullStr newname,bool evth=false){
+//     ProcessResult binary = process_binary(bin);
+//     if(!evth){
+//         if(target.has_value()){
+//             std::cout << "Target " << static_cast<std::string>(*target) << "\n";
+//             auto ftype = analyse_filetype(bin);
+//             if (ftype && ftype.value() == "MachO" || ftype.value() == "ELF"){
+//                 bool section_exists = std::visit([&](const auto& item) -> bool {if constexpr(requires{item->has_section(target);}){return item && item->has_section(target);}else{return false;};},binary);
+//                 if (section_exists){
+//                     // TODO: FIX This shit
+//                     Section section = std::visit([&](const auto& item){if constexpr (requires{item->get_section(target);}) {return item->get_section(target);}else{throw FeatureUnavailable(ftype.value(),"get section");return NULL;}},binary);
+//                     std::cout << "Section " << section << "\n";
+//                     // std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << section.content.size() << "\n";
+//                 }else{
+//                     std::cout << "Section Unavailable\n";
+//                     throw SectionNotFound(bin,target.value());
+//                 }
+//             }else{
+//                 //TODO: Properly address each edgecase and parse through sections
+//                 bool found = false;
+//                 for (const LIEF::PE::Section& sections : binary->sections){
+//                     if (sections.name() == target){
+//                         std::cout << "Section Found " << static_cast<std::string>(*target) << "at \n" << "SIZE: " << sections.content.size() << "\n";
+//                         found = true;
+//                     }
+//                 }
+//                 if (!found){
+//                     std::cout << "No Target Section " << static_cast<std::string>(*target) << "detected \n";
+//                     throw SectionNotFound(bin,target.value());
+//                 }
+//                 //TODO: Get the section first since its not created properly here
+//             }
+//             if (section == nullptr){
+//                 std::cout << "Invalid Section " << static_cast<std::string>(*target) <<  "\n";
+//             }else {
+//                 if (newname.has_value()){
+//                     std::cout << "Masking " << static_cast<std::string>(*target) << "to " << static_cast<std::string>(*newname);
+//                     section.name = static_cast<std::string>(*newname);
+//                 }else{
+//                     auto name = get_random(BinarySections::SAFE_SECTIONS);
+//                     std::cout << "Masking " << static_cast<std::string>(*target) << "to " << name;
+//                     section.name = static_cast<std::string>(*name);
+//                 }
+//             };
+//         }else{
+//             std::cout << "Masking Section Name\n";
+//             //TODO: Properly address each edgecase and parse through sections
+//             for (auto section: binary->sections){
+//                 for (auto iter : BinarySections::SECTIONS){
+//                     if (iter.contains(section.name)){
+//                         std::cout << "Maskable Section Detected: " << section.name << "@ " << section.virtual_address;
+//                         auto random_name = get_random(BinarySections::SAFE_SECTIONS);
+//                         section.name = random_name;
+//                         std::cout << "Masked Section name with " << random_name;
+//                     };
+//                 }
+//             }
+//         };
+//     }else{
+//         for(const auto section: binary.sections){
+//             section.name = get_random(BinarySections::SAFE_SECTIONS);
+//         }
+//     };
+//     binary->write(location);
+//     std::cout << "Saved as " << location << "\n";
+//
+// };
+// void custom_section(const std::string &binary,std::string &location,NullStr &name,std::optional<std::vector<uint8_t>> &data){
+//     ProcessResult binary = process_binary(binary);
+//     std::string section_name = name.has_value() ? name.value() : get_random(BinarySections::SAFE_SECTIONS);
+//     std::optional<std::string> ftype = analyse_filetype(binary);
+//     auto it = std::find_if(std::begin(section_parsers),std::end(section_parsers),[&btype](const auto& entry) {return entry.first == *btype;});
+//     if (it == std::end(section_parsers)){
+//         throw UnknownBinary();
+//     }
+//
+//     if (ftype.has_value()){
+//         if(ftype.value() == "PE"){
+//             auto custom = LIEF::PE::Section(name.value());
+//             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
+//             binary.add_section(custom);
+//         }else if(ftype.value() == "ELF"){
+//             auto custom = LIEF::ELF::Section(name.value());
+//             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
+//             binary.add(custom);
+//         }else if(ftype.value() == "MachO"){
+//             auto custom = LIEF::MachO::Section(name.value());
+//             custom.content = (data.has_value()) ? data.value() : generateRandomBytes();
+//             binary.add_section(custom);
+//         }
+//     }
+//     binary->write(location);
+// };
 void binary_bloater(std::string binary,std::string location,std::optional<int> size){
     std::cout << "Bloating Binary\n";
     auto bin = process_binary(binary,true);
     auto *src = std::get_if<std::ifstream>(&bin);
     if (src == nullptr || !src->is_open()){
-        throw ParseError(bin);
+        throw ParseError(binary);
     }
     std::ofstream target(location,std::ios::binary); 
     if (!target.is_open()){
@@ -146,7 +145,7 @@ void binary_bloater(std::string binary,std::string location,std::optional<int> s
         });
 
         if (auto* stream = std::get_if<std::ifstream>(&bin)) {
-            target.write(data.data(), data.size());
+            target.write(reinterpret_cast<const char*>(data.data()),static_cast<std::streamsize>(data.size()));
         }
     } else {
         std::vector<uint8_t> data(12 * 1024 * 1024);
@@ -156,8 +155,9 @@ void binary_bloater(std::string binary,std::string location,std::optional<int> s
         });
 
         if (auto* stream = std::get_if<std::ifstream>(&bin)) {
-            target.write(data.data(), data.size());
+            target.write(reinterpret_cast<const char*>(data.data()),static_cast<std::streamsize>(data.size()));
         }
     }
     target.close();
 };
+
