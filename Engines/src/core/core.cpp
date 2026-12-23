@@ -9,13 +9,11 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
-#include <filesystem>
-#include <string_view>
+#include <fstream>
 #include <unordered_set>
 #include <unordered_map>
 #include <random>
 #include <array>
-#include <iostream>
 #include <vector>
 #include <cctype>
 #include <cstdint>
@@ -25,7 +23,6 @@
 #include "LIEF/PE/Section.hpp"
 #include "LIEF/ELF/Section.hpp"
 #include "LIEF/MachO/Section.hpp"
-#include "LIEF/COFF/Section.hpp"
 
 #include "LIEF/ART/utils.hpp"
 #include "LIEF/ELF/utils.hpp"
@@ -34,7 +31,6 @@
 #include "LIEF/PE/utils.hpp"
 #include "LIEF/DEX/utils.hpp"
 #include "LIEF/VDEX/utils.hpp"
-#include "LIEF/Abstract.hpp"
 
 #include "LIEF/ART/File.hpp"
 #include "LIEF/DEX/File.hpp"
@@ -58,7 +54,7 @@
 /* DataTypes  */
 using NullStr = std::optional<std::string>;
 
-using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>>;
+using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section>>;
 
 using SectionsParser =  Section (*)(const std::string&);
 
@@ -68,11 +64,10 @@ using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::uniqu
 
 using Parser = ProcessResult (*)(const std::string&);
 
-static const std::pair<const char*, SectionsParser> section_parsers[4] = {
+static const std::pair<const char*, SectionsParser> section_parsers[3] = {
     {"ELF",   [](const std::string& f) -> Section { return LIEF::ELF::Section(f); }},
     {"MachO", [](const std::string& f) -> Section { return LIEF::MachO::Section(f); }},
-    {"PE",    [](const std::string& f) -> Section { return LIEF::PE::Section(f); }},
-    {"COFF",  [](const std::string& f) -> Section { return LIEF::COFF::Section(f); }}
+    {"PE",    [](const std::string& f) -> Section { return LIEF::PE::Section(f); }}
 };
 
 static const std::pair<const char*, Detector> checks[7] = {
@@ -95,10 +90,134 @@ static const std::pair<const char*, Parser> parsers[7] = {
     {"DEX",   [](const std::string& f) -> ProcessResult { return LIEF::DEX::Parser::parse(f); }}
 };
 
-//overall section to take care of type management to make it realistic for usage
-//my idea is to create an abstraction called binarysections which take all the othersections and then when we use it in future we can maek sure ew provide proper name to make it realistic for the specific type of the binary
-//TODO: Fix this nonsence
-//the headers doesn't match with the cpp implementation. Fix it
+/* Errors */
+// BinaryErrors
+class BinaryErrors : public std::runtime_error {
+    public:
+        using std::runtime_error::runtime_error;
+};
+
+// Unknown binary format
+class UnknownBinary : public BinaryErrors { 
+    private: 
+        std::string bname_;
+    public:
+        explicit UnknownBinary(const std::string &binary)
+            : BinaryErrors("Binary Not supported " + binary),
+            bname_(binary){}
+        const std::string& bname() const noexcept{
+            return bname_;
+        }
+};
+
+// Feature Unavailable
+class FeatureUnavailable : public BinaryErrors {
+    private:
+        std::string target_;
+        std::string feature_;
+    public:
+        explicit FeatureUnavailable(const std::string &target, const std::string &feature)
+            : BinaryErrors("The feature " + feature + " is unavailable for " + target),
+            target_(target),
+            feature_(feature){}
+        const std::string &target() const noexcept{
+            return target_;
+        }
+        const std::string &feature() const noexcept{
+            return feature_;
+        }
+};
+
+// No suitable section
+class NoSuitableSection : public BinaryErrors {
+    private:
+        std::string bname_;
+        std::string btype_;
+    public:
+        explicit NoSuitableSection(const std::string& bname,const std::string &btype)
+            : BinaryErrors("No suitable section available for " + bname + btype),
+            bname_(bname),
+            btype_(btype){}
+        const std::string bname() const noexcept{
+            return bname_;
+        }
+        const std::string btype() const noexcept{
+            return btype_;
+        }
+};
+
+// Binary parsing error
+class ParseError : public BinaryErrors {
+    private:
+        std::string bname_;
+
+    public:
+        explicit ParseError(const std::string& binary)
+            : BinaryErrors("Unable to parse " + binary),
+            bname_(binary) {}
+
+        const std::string& bname() const noexcept {
+            return bname_;
+        }
+};
+
+
+// File does not exist (custom alternative to std::filesystem::filesystem::error)
+class FileNotExist : public BinaryErrors {
+    private: 
+        std::string bname_;
+    public:
+        explicit FileNotExist(const std::string& binary) 
+            : BinaryErrors("The file " + binary + "Does not exist"),
+            bname_(binary) {}
+        const std::string& bname() const noexcept {
+            return bname_;
+        }
+};
+
+// Section does not Exist
+class SectionNotFound : public BinaryErrors {
+    private: 
+        std::string bname_;
+        std::string section_;
+    public:
+        explicit SectionNotFound(const std::string& bname, const std::string& section) 
+            : BinaryErrors("The section " + section + "Does not exist in the binary " + bname),
+            bname_(bname),
+            section_(section) {}
+        const std::string& section() const noexcept {
+            return section_;
+        }
+        const std::string bname() const noexcept{
+            return bname_;
+        }
+};
+
+// Improper argument
+class ImproperArgument : public BinaryErrors {
+    private:
+        std::string context_;
+        std::string req_;
+        std::string val_;
+
+    public:
+        explicit ImproperArgument(const std::string& context,const std::string& req,const std::string& val)
+            : BinaryErrors(context + "Required Value: " + req + "Recieved: " + val),
+            context_(context),
+            req_(req),val_(val) {}
+
+        const std::string& context() const noexcept {
+            return context_;
+        }
+
+        const std::string& req() const noexcept {
+            return req_;
+        }
+
+        const std::string& val() const noexcept {
+            return val_;
+        }
+};
 
 /* Functions*/
 template <typename Container>
@@ -118,6 +237,7 @@ std::vector<uint8_t> generateRandomBytes(size_t length = 800){
     return bytes;
 }
 
+// Binary Related Core functions and variables
 namespace Binary {
     // Known packer-related section names
     inline const std::unordered_set<std::string> PACKER_SECTIONS = {
@@ -126,6 +246,7 @@ namespace Binary {
         "ASPack", ".themida", "Themida"
     };
 
+    // PE sections
     inline const std::unordered_set<std::string> PE_SECTIONS = {
         ".text", ".data", ".rdata", ".bss", ".rsrc",".reloc", ".idata", ".edata", ".tls",".pdata"
     };
@@ -157,6 +278,8 @@ namespace Binary {
         "__la_symbol_ptr", "__nl_symbol_ptr",
         "__compact_unwind"
     };
+
+    // ELF sections
     inline const std::unordered_set<std::string> ELF_SECTIONS = {
         ".text",".data",".bss",".rodata",".tdata",".tbss",".init",".fini",
         ".symtab",".strtab",".dynsym",".dynstr",".hash",".gnu.hash",".dynamic",".got",".got.plt",".plt",
@@ -165,6 +288,7 @@ namespace Binary {
         ".interp",".note",".comment",".gnu.version",".gnu.version_r",".gnu.version_d",".ctors",".dtors",".init_array",".fini_array"
     };
 
+    // Aggregate Sections hashmap
     inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS = {
             {"PE", Binary::PE_SECTIONS},
             {"GO", Binary::GO_SECTIONS},
@@ -172,159 +296,23 @@ namespace Binary {
             {"ELF",Binary::ELF_SECTIONS}
     };
 
+    // Get random section
     inline std::string random_section(std::optional<std::string> type){
         static std::mt19937 rng(std::random_device{}());
         if(type.has_value()){
             std::transform(type->begin(),type->end(),type->begin(),[](unsigned char c){return std::toupper(c);});
-            std::array<std::string,3> allowed = {"random","any","anything"};
+            std::array<std::string,3> allowed = {"RANDOM","ANY","ANYTHING"};
             if (Binary::SAFE_SECTIONS.find(type.value()) != Binary::SAFE_SECTIONS.end()){
-                auto it = Binary::SAFE_SECTIONS.at(type.value());
-                return get_random(it);
-            }else if(std::find()){
-                ;
+                auto item = Binary::SAFE_SECTIONS.at(type.value());
+                return get_random(item);
+            }else if(std::find(allowed.begin(),allowed.end(),type.value()) != allowed.end()){
+                auto item = get_random(Binary::SAFE_SECTIONS);
+                return get_random(item.second);
             }else{
                 throw std::out_of_range("Key does not Exist");
             }
         }else{
-            
+            throw ImproperArgument("Random Section","any, anything, random, " + [&] {std::string s;for (const auto& [key, _] : SAFE_SECTIONS)s += (s.empty() ? "" : ", ") + key;return s;}(),"None");
         }
     };
 }
-
-
-/* Errors */
-// BinaryErrors
-class BinaryErrors : public std::runtime_error {
-    public:
-        using std::runtime_error::runtime_error;
-};
-
-// Unknown binary format
-class UnknownBinary : public BinaryErrors { 
-    private: 
-        std::string bname_;
-    public:
-        explicit UnknownBinary(const std::string &binary)
-            : BinaryErrors("Binary Not supported " + binary),
-                bname_(binary){}
-        const std::string& bname() const noexcept{
-            return bname_;
-        }
-};
-
-// Feature Unavailable
-class FeatureUnavailable : public BinaryErrors {
-    private:
-        std::string target_;
-        std::string feature_;
-    public:
-        explicit FeatureUnavailable(const std::string &target, const std::string &feature)
-            : BinaryErrors("The feature " + feature + " is unavailable for " + target),
-                target_(target),
-                feature_(feature){}
-        const std::string &target() const noexcept{
-            return target_;
-        }
-        const std::string &feature() const noexcept{
-            return feature_;
-        }
-};
-
-// No suitable section
-class NoSuitableSection : public BinaryErrors {
-    private:
-        std::string bname_;
-        std::string btype_;
-    public:
-        NoSuitableSection(const std::string& bname,const std::string &btype):
-            BinaryErrors("No suitable section available for " + bname + btype),
-            bname_(bname),
-            btype_(btype){}
-        const std::string bname() const noexcept{
-            return bname_;
-        }
-        const std::string btype() const noexcept{
-            return btype_;
-        }
-};
-
-// Binary parsing error
-class ParseError : public BinaryErrors {
-    private:
-        std::string bname_;
-
-    public:
-        explicit ParseError(const std::string& binary)
-            : BinaryErrors("Unable to parse " + binary),
-              bname_(binary) {}
-
-        const std::string& bname() const noexcept {
-            return bname_;
-        }
-};
-
-
-// File isn't available(I personally hate the std::filesystem::filesystem::error) A simpler version for our program
-class FileNotExist : public BinaryErrors {
-    private: 
-        std::string bname_;
-    public:
-        explicit FileNotExist(const std::string& binary) 
-            : BinaryErrors("The file " + binary + "Does not exist"),
-              bname_(binary) {}
-        const std::string& bname() const noexcept {
-            return bname_;
-        }
-};
-
-// Section does not Exist
-class SectionNotFound : public BinaryErrors {
-    private: 
-        std::string bname_;
-        std::string section_;
-    public:
-        explicit SectionNotFound(const std::string& bname, const std::string& section) 
-            : BinaryErrors("The section " + section + "Does not exist in the binary " + bname),
-                bname_(bname),
-                section_(section) {}
-        const std::string& section() const noexcept {
-            return section_;
-        }
-        const std::string bname() const noexcept{
-            return bname_;
-        }
-};
-
-// Improper argument
-class ImproperArgument : public BinaryErrors {
-    private:
-        std::string context_;
-        std::string req_;
-        std::string val_;
-
-    public:
-        ImproperArgument(
-            const std::string& context,
-            const std::string& req,
-            const std::string& val
-        )
-            : BinaryErrors(context + "Required Value: " + req + "Recieved: " + val),
-              context_(context),
-              req_(req),
-              val_(val) {}
-
-        const std::string& context() const noexcept {
-            return context_;
-        }
-
-        const std::string& req() const noexcept {
-            return req_;
-        }
-
-        const std::string& val() const noexcept {
-            return val_;
-        }
-};
-
-
-

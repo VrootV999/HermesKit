@@ -7,11 +7,10 @@
  */
 #pragma once
 #include <string>
-#include <string_view>
 #include <stdexcept>
 #include <unordered_set>
 #include <unordered_map>
-#include <array>
+#include <fstream>
 #include <vector>
 #include <cstdint>
 #include <optional>
@@ -20,21 +19,14 @@
 #include "LIEF/PE/Section.hpp"
 #include "LIEF/ELF/Section.hpp"
 #include "LIEF/MachO/Section.hpp"
-#include "LIEF/COFF/Section.hpp"
 
 #include "LIEF/PE/Section.hpp"
 #include "LIEF/ELF/Section.hpp"
 #include "LIEF/MachO/Section.hpp"
-#include "LIEF/COFF/Section.hpp"
 
-#include "LIEF/ART/utils.hpp"
-#include "LIEF/ELF/utils.hpp"
 #include "LIEF/MachO/utils.hpp"
 #include "LIEF/OAT/utils.hpp"
 #include "LIEF/PE/utils.hpp"
-#include "LIEF/DEX/utils.hpp"
-#include "LIEF/VDEX/utils.hpp"
-#include "LIEF/Abstract.hpp"
 
 #include "LIEF/ART/File.hpp"
 #include "LIEF/DEX/File.hpp"
@@ -57,7 +49,7 @@
 /* DataTypes  */
 using NullStr = std::optional<std::string>;
 
-using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section,LIEF::COFF::Section>;
+using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section>;
 
 using SectionsParser =  Section (*)(const std::string&);
 
@@ -72,33 +64,16 @@ using Parser = ProcessResult (*)(const std::string&);
 
 static const std::pair<const char*, Parser> parsers[7];
 
-namespace Sections {
-
-    // Packer section names
-    inline const std::array<std::unordered_set<std::string>, 3> SECTIONS;
-
-    // PE sections
-    inline const std::unordered_map<std::string, std::string> PE_SECTIONS;
-
-    // Go sections
-    inline const std::unordered_map<std::string, std::string> GO_SECTIONS;
-
-    // Mach-O segments
-    inline const std::unordered_set<std::string> MACHO_SEGMENTS;
-
-    // Mach-O sections
-    inline const std::unordered_set<std::string> MACHO_SECTIONS;
-
-}
-
+/* Errors */
+// BinaryErrors
 class BinaryErrors : public std::runtime_error {
     public:
         using std::runtime_error::runtime_error;
 };
 
 // Unknown binary format
-class UnknownBinary : public BinaryErrors {
-    private:
+class UnknownBinary : public BinaryErrors { 
+    private: 
         std::string bname_;
     public:
         explicit UnknownBinary(const std::string &binary);
@@ -122,38 +97,37 @@ class NoSuitableSection : public BinaryErrors {
         std::string bname_;
         std::string btype_;
     public:
-        NoSuitableSection(const std::string& message,const std::string& bname,const std::string& btype);
-        const std::string& bname() const noexcept;
-        const std::string& btype() const noexcept;
+        explicit NoSuitableSection(const std::string& bname,const std::string &btype);
+        const std::string bname() const noexcept;
+        const std::string btype() const noexcept;
 };
 
 // Binary parsing error
 class ParseError : public BinaryErrors {
     private:
         std::string bname_;
-
     public:
         explicit ParseError(const std::string& binary);
         const std::string& bname() const noexcept;
 };
 
-// File isn't available(I personally hate the std::filesystem::filesystem::error) A simpler version for our program
+
+// File does not exist (custom alternative to std::filesystem::filesystem::error)
 class FileNotExist : public BinaryErrors {
     private: 
         std::string bname_;
     public:
         explicit FileNotExist(const std::string& binary);
         const std::string& bname() const noexcept;
-
 };
 
 // Section does not Exist
-class SectionNotFound: public BinaryErrors {
+class SectionNotFound : public BinaryErrors {
     private: 
         std::string bname_;
         std::string section_;
     public:
-        explicit SectionNotFound(const std::string& bname,const std::string& section);
+        explicit SectionNotFound(const std::string& bname, const std::string& section);
         const std::string& section() const noexcept;
         const std::string bname() const noexcept;
 };
@@ -164,14 +138,42 @@ class ImproperArgument : public BinaryErrors {
         std::string context_;
         std::string req_;
         std::string val_;
-
     public:
-        ImproperArgument(const std::string& context,const std::string& req,const std::string& val);
-        const std::string& context() const noexcept ;
+        explicit ImproperArgument(const std::string& context,const std::string& req,const std::string& val);
+        const std::string& context() const noexcept;
         const std::string& req() const noexcept;
         const std::string& val() const noexcept;
 };
 
+/* Functions*/
 template <typename Container>
 auto get_random(const Container& container);
 std::vector<uint8_t> generateRandomBytes(size_t length = 800);
+
+// Binary Related Core functions and variables
+namespace Binary {
+
+    // Packer section names
+    inline const std::unordered_set<std::string> PACKER_SECTIONS;
+
+    // PE sections
+    inline const std::unordered_set<std::string> PE_SECTIONS;
+
+    // Go sections
+    inline const std::unordered_set<std::string> GO_SECTIONS;
+
+    // Mach-O segments
+    inline const std::unordered_set<std::string> MACHO_SEGMENTS;
+
+    // Mach-O sections
+    inline const std::unordered_set<std::string> MACHO_SECTIONS;
+
+    // ELF sections
+    inline const std::unordered_set<std::string> ELF_SECTIONS;
+
+    // Aggregate Sections hashmap
+    inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS;
+    
+    // Get random section
+    inline std::string random_section(std::optional<std::string> type);
+}
