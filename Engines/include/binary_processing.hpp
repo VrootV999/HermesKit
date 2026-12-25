@@ -12,8 +12,8 @@
 
 #include "LIEF/PE/Binary.hpp"
 #include "LIEF/ELF/Binary.hpp"
-#include "LIEF/MachO/Binary.hpp"
 #include "LIEF/OAT/Binary.hpp"
+#include "LIEF/MachO/FatBinary.hpp"
 
 using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
 

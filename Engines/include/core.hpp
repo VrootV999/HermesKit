@@ -53,14 +53,15 @@ using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::S
 
 using SectionsParser =  Section (*)(const std::string&);
 
-static const std::pair<const char*, SectionsParser> section_parsers[4];
-
 using Detector = bool(*)(const std::string&);
-static const std::pair<const char*, Detector> checks[7];
 
 using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
 
 using Parser = ProcessResult (*)(const std::string&);
+
+static const std::pair<const char*, SectionsParser> section_parsers[4];
+
+static const std::pair<const char*, Detector> checks[7];
 
 static const std::pair<const char*, Parser> parsers[7];
 

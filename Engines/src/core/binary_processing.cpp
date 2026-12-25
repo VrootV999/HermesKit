@@ -6,11 +6,9 @@
  * License:     Apache-2.0
  */
 
-#include <memory>
 #include <fstream>
 #include <optional>
 #include <iostream>
-#include <stdexcept>
 #include <variant>
 #include <sys/stat.h>
 #include <filesystem>
