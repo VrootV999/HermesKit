@@ -54,40 +54,52 @@
 /* DataTypes  */
 using NullStr = std::optional<std::string>;
 
-using Section = std::optional<std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section>>;
+using Section = std::optional<std::variant<LIEF::MachO::Section, LIEF::PE::Section, LIEF::ELF::Section>>;
 
-using SectionsParser =  Section (*)(const std::string&);
+using SectionsParser = Section (*)(const std::string&);
 
 using Detector = bool(*)(const std::string&);
 
-using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
+using ProcessResult = std::variant<
+    std::unique_ptr<LIEF::ELF::Binary>,
+    std::unique_ptr<LIEF::ART::File>,
+    std::unique_ptr<LIEF::MachO::FatBinary>,
+    std::unique_ptr<LIEF::OAT::Binary>,
+    std::unique_ptr<LIEF::VDEX::File>,
+    std::unique_ptr<LIEF::PE::Binary>,
+    std::unique_ptr<LIEF::DEX::File>,
+    std::ifstream
+>;
 
 using Parser = ProcessResult (*)(const std::string&);
 
-static const std::pair<const char*, SectionsParser> section_parsers[3] = {
+static const std::pair<const char*, SectionsParser> section_parsers[4] = {
     {"ELF",   [](const std::string& f) -> Section { return LIEF::ELF::Section(f); }},
     {"MACHO", [](const std::string& f) -> Section { return LIEF::MachO::Section(f); }},
-    {"PE",    [](const std::string& f) -> Section { return LIEF::PE::Section(f); }}
+    {"PE",    [](const std::string& f) -> Section { return LIEF::PE::Section(f); }},
+    {"NONE",  [](const std::string&) -> Section { return std::nullopt; }}
 };
 
-static const std::pair<const char*, Detector> checks[7] = {
+static const std::pair<const char*, Detector> checks[8] = {
     {"OAT", LIEF::OAT::is_oat},
     {"ART", LIEF::ART::is_art},
     {"ELF", LIEF::ELF::is_elf},
     {"MACHO", LIEF::MachO::is_macho},
     {"VDEX", LIEF::VDEX::is_vdex},
     {"PE", LIEF::PE::is_pe},
-    {"DEX", LIEF::DEX::is_dex}
+    {"DEX", LIEF::DEX::is_dex},
+    {"MACHOFAT", LIEF::MachO::is_fat},
 };
 
-static const std::pair<const char*, Parser> parsers[7] = {
+static const std::pair<const char*, Parser> parsers[8] = {
     {"ELF",   [](const std::string& f) -> ProcessResult { return LIEF::ELF::Parser::parse(f); }},
     {"ART",   [](const std::string& f) -> ProcessResult { return LIEF::ART::Parser::parse(f); }},
     {"MACHO", [](const std::string& f) -> ProcessResult { return LIEF::MachO::Parser::parse(f); }},
     {"OAT",   [](const std::string& f) -> ProcessResult { return LIEF::OAT::Parser::parse(f); }},
     {"VDEX",  [](const std::string& f) -> ProcessResult { return LIEF::VDEX::Parser::parse(f); }},
     {"PE",    [](const std::string& f) -> ProcessResult { return LIEF::PE::Parser::parse(f); }},
-    {"DEX",   [](const std::string& f) -> ProcessResult { return LIEF::DEX::Parser::parse(f); }}
+    {"DEX",   [](const std::string& f) -> ProcessResult { return LIEF::DEX::Parser::parse(f); }},
+    {"NONE",  [](const std::string&) -> ProcessResult { return std::ifstream{}; }}
 };
 
 /* Errors */

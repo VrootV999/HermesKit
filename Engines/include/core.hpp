@@ -5,6 +5,7 @@
  * Copyright:   (C) 2026 VrootV999
  * License:     Apache-2.0
  */
+
 #pragma once
 #include <string>
 #include <stdexcept>
@@ -49,21 +50,30 @@
 /* DataTypes  */
 using NullStr = std::optional<std::string>;
 
-using Section = std::variant<LIEF::MachO::Section,LIEF::PE::Section,LIEF::ELF::Section>;
+using Section = std::optional<std::variant<LIEF::MachO::Section, LIEF::PE::Section, LIEF::ELF::Section>>;
 
-using SectionsParser =  Section (*)(const std::string&);
+using SectionsParser = Section (*)(const std::string&);
 
 using Detector = bool(*)(const std::string&);
 
-using ProcessResult = std::variant<std::unique_ptr<LIEF::ELF::Binary>,std::unique_ptr<LIEF::ART::File>,std::unique_ptr<LIEF::MachO::FatBinary>,std::unique_ptr<LIEF::OAT::Binary>,std::unique_ptr<LIEF::VDEX::File>,std::unique_ptr<LIEF::PE::Binary>,std::unique_ptr<LIEF::DEX::File>,std::ifstream>;
+using ProcessResult = std::variant<
+    std::unique_ptr<LIEF::ELF::Binary>,
+    std::unique_ptr<LIEF::ART::File>,
+    std::unique_ptr<LIEF::MachO::FatBinary>,
+    std::unique_ptr<LIEF::OAT::Binary>,
+    std::unique_ptr<LIEF::VDEX::File>,
+    std::unique_ptr<LIEF::PE::Binary>,
+    std::unique_ptr<LIEF::DEX::File>,
+    std::ifstream
+>;
 
 using Parser = ProcessResult (*)(const std::string&);
 
 static const std::pair<const char*, SectionsParser> section_parsers[4];
 
-static const std::pair<const char*, Detector> checks[7];
+static const std::pair<const char*, Detector> checks[8];
 
-static const std::pair<const char*, Parser> parsers[7];
+static const std::pair<const char*, Parser> parsers[8];
 
 /* Errors */
 // BinaryErrors
