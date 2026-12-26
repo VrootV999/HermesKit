@@ -6,7 +6,6 @@
  * License:     Apache-2.0
  */
 
-
 #include <LIEF/Abstract/Header.hpp>
 #include <LIEF/Abstract.hpp>
 
