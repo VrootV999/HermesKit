@@ -240,24 +240,24 @@ std::vector<uint8_t> generateRandomBytes(size_t length = 800){
 // Binary Related Core functions and variables
 namespace Binary {
     // Known packer-related section names
-    inline const std::unordered_set<std::string> PACKER_SECTIONS = {
+    extern const std::unordered_set<std::string> PACKER_SECTIONS = {
         "UPX0", "UPX1", "UPX2",
         "MPRESS1", "MPRESS2",
         "ASPack", ".themida", "Themida"
     };
 
     // PE sections
-    inline const std::unordered_set<std::string> PE_SECTIONS = {
+    extern const std::unordered_set<std::string> PE_SECTIONS = {
         ".text", ".data", ".rdata", ".bss", ".rsrc",".reloc", ".idata", ".edata", ".tls",".pdata"
     };
 
     // Known Go section names
-    inline const std::unordered_set<std::string> GO_SECTIONS = {
+    extern const std::unordered_set<std::string> GO_SECTIONS = {
         ".typelink", ".itablink", ".go.buildinfo", "CODE", "DATA", "BSS"
     };
 
     // Mach-O segments
-    inline const std::unordered_set<std::string> MACHO_SEGMENTS = {
+    extern const std::unordered_set<std::string> MACHO_SEGMENTS = {
         "__TEXT", "__DATA", "__DATA_CONST", "__LINKEDIT",
         "__OBJC", "__AUTH", "__AUTH_CONST", "__PAGEZERO",
         "__DWARF", "__LLVM", "__RESTRICT", "__INFO_FILTER",
@@ -265,7 +265,7 @@ namespace Binary {
     };
 
     // Mach-O sections
-    inline const std::unordered_set<std::string> MACHO_SECTIONS = {
+    extern const std::unordered_set<std::string> MACHO_SECTIONS = {
         "__text", "__stubs", "__stub_helper", "__cstring",
         "__const", "__data", "__bss", "__common",
         "__literal4", "__literal8", "__literal16",
@@ -280,7 +280,7 @@ namespace Binary {
     };
 
     // ELF sections
-    inline const std::unordered_set<std::string> ELF_SECTIONS = {
+    extern const std::unordered_set<std::string> ELF_SECTIONS = {
         ".text",".data",".bss",".rodata",".tdata",".tbss",".init",".fini",
         ".symtab",".strtab",".dynsym",".dynstr",".hash",".gnu.hash",".dynamic",".got",".got.plt",".plt",
         ".rel.text",".rela.text",".rel.dyn",".rela.dyn",".rel.plt",".rela.plt",
@@ -289,7 +289,7 @@ namespace Binary {
     };
 
     // Aggregate Sections hashmap
-    inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS = {
+    extern const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS = {
             {"PE", Binary::PE_SECTIONS},
             {"GO", Binary::GO_SECTIONS},
             {"MACHO", Binary::MACHO_SECTIONS},
@@ -297,7 +297,7 @@ namespace Binary {
     };
 
     // Get random section
-    inline std::string random_section(std::optional<std::string> type){
+    std::string random_section(std::optional<std::string> type){
         static std::mt19937 rng(std::random_device{}());
         if(type.has_value()){
             std::transform(type->begin(),type->end(),type->begin(),[](unsigned char c){return std::toupper(c);});

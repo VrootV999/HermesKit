@@ -153,28 +153,27 @@ std::vector<uint8_t> generateRandomBytes(size_t length = 800);
 
 // Binary Related Core functions and variables
 namespace Binary {
-
     // Packer section names
-    inline const std::unordered_set<std::string> PACKER_SECTIONS;
+    extern const std::unordered_set<std::string> PACKER_SECTIONS;
 
     // PE sections
-    inline const std::unordered_set<std::string> PE_SECTIONS;
+    extern const std::unordered_set<std::string> PE_SECTIONS;
 
     // Go sections
-    inline const std::unordered_set<std::string> GO_SECTIONS;
+    extern const std::unordered_set<std::string> GO_SECTIONS;
 
     // Mach-O segments
-    inline const std::unordered_set<std::string> MACHO_SEGMENTS;
+    extern const std::unordered_set<std::string> MACHO_SEGMENTS;
 
     // Mach-O sections
-    inline const std::unordered_set<std::string> MACHO_SECTIONS;
+    extern const std::unordered_set<std::string> MACHO_SECTIONS;
 
     // ELF sections
-    inline const std::unordered_set<std::string> ELF_SECTIONS;
+    extern const std::unordered_set<std::string> ELF_SECTIONS;
 
     // Aggregate Sections hashmap
-    inline const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS;
+    extern const std::unordered_map<std::string,std::unordered_set<std::string>> SAFE_SECTIONS;
     
     // Get random section
-    inline std::string random_section(std::optional<std::string> type);
+    std::string random_section(std::optional<std::string> type);
 }
